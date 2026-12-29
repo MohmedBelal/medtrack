@@ -1,7 +1,7 @@
 {
-  "name": "MedTrack — مخطط الجولات ودليل الأطباء",
+  "name": "MedTrack — مخطط الجولات وتقارير المندوبين",
   "short_name": "MedTrack",
-  "description": "مخطط جولات ذكي وخريطة توافر الأطباء مع توثيق التعديلات",
+  "description": "CRM وتخطيط جولات ذكي للمندوبين مع تقرير شخصي وحالة اليوم",
   "start_url": "/medtrack/",
   "scope": "/medtrack/",
   "display": "standalone",
