@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedTrack - متابعة المندوبين والإحالات</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #18202c;
+      --muted: #5c6878;
+      --accent: #0f766e;
+      --accent-dark: #115e59;
+      --border: #dfe4ea;
+      --danger: #b91c1c;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      background: var(--accent);
+      color: #fff;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    header h1 { margin: 0; font-size: 18px; }
+    .container { max-width: 920px; margin: 18px auto; padding: 0 14px 40px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.04);
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      background: #fff;
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: 0;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover { background: var(--accent-dark); }
+    button.secondary { background: #475569; }
+    button.danger { background: var(--danger); }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .tab { background: #e2e8f0; color: var(--text); }
+    .tab.active { background: var(--accent); color: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 10px 8px; text-align: right; }
+    .msg { padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 14px; }
+    .msg.err { background: #fee2e2; color: #991b1b; }
+    .msg.ok { background: #ccfbf1; color: #115e59; }
+    .hidden { display: none; }
+    .row-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MedTrack</h1>
+    <div id="userBar" class="row-actions hidden">
+      <span id="userEmail" style="font-size:13px;"></span>
+      <button id="logoutBtn" class="secondary" style="padding:6px 12px;">خروج</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div id="alertBox" class="msg hidden"></div>
+
+    <!-- شاشة تسجيل الدخول -->
+    <section id="authSection" class="card">
+      <h2 style="margin-top:0;">تسجيل الدخول</h2>
+      <div class="grid">
+        <div>
+          <label>البريد الإلكتروني</label>
+          <input id="email" type="email" placeholder="name@example.com" />
+        </div>
+        <div>
+          <label>كلمة المرور</label>
+          <input id="password" type="password" placeholder="••••••••" />
+        </div>
+      </div>
+      <div style="margin-top:12px;">
+        <button id="loginBtn">دخول</button>
+      </div>
+    </section>
+
+    <!-- التطبيق بعد الدخول -->
+    <section id="appSection" class="hidden">
+      <div class="tabs">
+        <button class="tab active" data-tab="visits">الزيارات</button>
+        <button class="tab" data-tab="doctors">الأطباء</button>
+        <button class="tab" data-tab="referrals">الإحالات</button>
+      </div>
+
+      <!-- تبويب الزيارات -->
+      <div id="tab-visits" class="card">
+        <h3 style="margin-top:0;">تسجيل زيارة جديدة</h3>
+        <form id="visitForm" class="grid">
+          <div>
+            <label>اسم الطبيب / العيادة</label>
+            <input id="visitDoctor" required placeholder="د/ ..." />
+          </div>
+          <div>
+            <label>تاريخ الزيارة</label>
+            <input id="visitDate" type="date" required />
+          </div>
+          <div>
+            <label>ملاحظات</label>
+            <input id="visitNotes" placeholder="نتيجة الزيارة أو عينة" />
+          </div>
+          <div style="align-self:end;">
+            <button type="submit">حفظ الزيارة</button>
+          </div>
+        </form>
+        <div style="overflow-x:auto; margin-top:14px;">
+          <table>
+            <thead>
+              <tr><th>الطبيب</th><th>التاريخ</th><th>ملاحظات</th></tr>
+            </thead>
+            <tbody id="visitsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- تبويب الأطباء -->
+      <div id="tab-doctors" class="card hidden">
+        <h3 style="margin-top:0;">إضافة طبيب</h3>
+        <form id="doctorForm" class="grid">
+          <div>
+            <label>الاسم</label>
+            <input id="docName" required placeholder="د/ ..." />
+          </div>
+          <div>
+            <label>التخصص</label>
+            <input id="docSpecialty" placeholder="علاج طبيعي / عظام" />
+          </div>
+          <div>
+            <label>المنطقة</label>
+            <input id="docArea" placeholder="الإسكندرية - المندرة" />
+          </div>
+          <div style="align-self:end;">
+            <button type="submit">إضافة</button>
+          </div>
+        </form>
+        <div style="overflow-x:auto; margin-top:14px;">
+          <table>
+            <thead>
+              <tr><th>الاسم</th><th>التخصص</th><th>المنطقة</th></tr>
+            </thead>
+            <tbody id="doctorsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- تبويب الإحالات -->
+      <div id="tab-referrals" class="card hidden">
+        <h3 style="margin-top:0;">تسجيل إحالة</h3>
+        <form id="referralForm" class="grid">
+          <div>
+            <label>اسم المريض</label>
+            <input id="refPatient" required placeholder="اسم المريض" />
+          </div>
+          <div>
+            <label>النوع</label>
+            <select id="refType">
+              <option value="cash">كاش</option>
+              <option value="insurance">تأمين</option>
+            </select>
+          </div>
+          <div>
+            <label>الطبيب المحوِّل</label>
+            <input id="refDoctor" placeholder="د/ ..." />
+          </div>
+          <div style="align-self:end;">
+            <button type="submit">حفظ الإحالة</button>
+          </div>
+        </form>
+        <div style="overflow-x:auto; margin-top:14px;">
+          <table>
+            <thead>
+              <tr><th>المريض</th><th>النوع</th><th>الطبيب</th></tr>
+            </thead>
+            <tbody id="referralsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://hcwosdwznzchcnrhehtm.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_CrJ0SpJty_aeQMrnsWqA_w_3YwSG6va';
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const alertBox = document.getElementById('alertBox');
+    function showAlert(text, type = 'ok') {
+      alertBox.textContent = text;
+      alertBox.className = `msg ${type}`;
+    }
+    function clearAlert() { alertBox.className = 'msg hidden'; }
+
+    // التنقل بين التبويبات
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        ['visits', 'doctors', 'referrals'].forEach(t => {
+          document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== btn.dataset.tab);
+        });
+      });
+    });
+
+    // تسجيل الدخول والخروج
+    document.getElementById('loginBtn').addEventListener('click', async () => {
+      clearAlert();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) return showAlert(error.message, 'err');
+      showAlert('تم تسجيل الدخول بنجاح');
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await sb.auth.signOut();
+    });
+
+    async function refreshUI(session) {
+      const authSec = document.getElementById('authSection');
+      const appSec = document.getElementById('appSection');
+      const userBar = document.getElementById('userBar');
+      if (session?.user) {
+        authSec.classList.add('hidden');
+        appSec.classList.remove('hidden');
+        userBar.classList.remove('hidden');
+        document.getElementById('userEmail').textContent = session.user.email;
+        await loadAll();
+      } else {
+        authSec.classList.remove('hidden');
+        appSec.classList.add('hidden');
+        userBar.classList.add('hidden');
+      }
+    }
+
+    sb.auth.onAuthStateChange((_event, session) => refreshUI(session));
+    sb.auth.getSession().then(({ data }) => refreshUI(data.session));
+
+    async function loadAll() {
+      const [v, d, r] = await Promise.all([
+        sb.from('visits').select('*').order('created_at', { ascending: false }).limit(50),
+        sb.from('doctors').select('*').order('id', { ascending: false }).limit(50),
+        sb.from('referrals').select('*').order('id', { ascending: false }).limit(50)
+      ]);
+
+      if (!v.error && v.data) {
+        document.getElementById('visitsBody').innerHTML = v.data.map(row =>
+          `<tr><td>${esc(row.doctor_name || row.doctor || '')}</td><td>${esc(row.visit_date || '')}</td><td>${esc(row.notes || '')}</td></tr>`
+        ).join('');
+      }
+      if (!d.error && d.data) {
+        document.getElementById('doctorsBody').innerHTML = d.data.map(row =>
+          `<tr><td>${esc(row.name || '')}</td><td>${esc(row.specialty || '')}</td><td>${esc(row.area || '')}</td></tr>`
+        ).join('');
+      }
+      if (!r.error && r.data) {
+        document.getElementById('referralsBody').innerHTML = r.data.map(row =>
+          `<tr><td>${esc(row.patient_name || '')}</td><td>${esc(row.type || '')}</td><td>${esc(row.doctor_name || '')}</td></tr>`
+        ).join('');
+      }
+    }
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    document.getElementById('visitForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAlert();
+      const { error } = await sb.from('visits').insert({
+        doctor_name: document.getElementById('visitDoctor').value.trim(),
+        visit_date: document.getElementById('visitDate').value,
+        notes: document.getElementById('visitNotes').value.trim()
+      });
+      if (error) return showAlert(error.message, 'err');
+      e.target.reset();
+      showAlert('تم حفظ الزيارة');
+      loadAll();
+    });
+
+    document.getElementById('doctorForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAlert();
+      const { error } = await sb.from('doctors').insert({
+        name: document.getElementById('docName').value.trim(),
+        specialty: document.getElementById('docSpecialty').value.trim(),
+        area: document.getElementById('docArea').value.trim()
+      });
+      if (error) return showAlert(error.message, 'err');
+      e.target.reset();
+      showAlert('تمت إضافة الطبيب');
+      loadAll();
+    });
+
+    document.getElementById('referralForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAlert();
+      const { error } = await sb.from('referrals').insert({
+        patient_name: document.getElementById('refPatient').value.trim(),
+        type: document.getElementById('refType').value,
+        doctor_name: document.getElementById('refDoctor').value.trim()
+      });
+      if (error) return showAlert(error.message, 'err');
+      e.target.reset();
+      showAlert('تم حفظ الإحالة');
+      loadAll();
+    });
+  </script>
+</body>
+</html>
