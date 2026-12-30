@@ -9,7 +9,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    :root { --bg:#f4f6f5; --card:#fff; --ink:#132a24; --muted:#5c726b; --brand:#0f6b53; --brand-2:#178a6c; --line:#dce5e1; --warn:#b45309; --ok:#0f766e; }
+    :root { --bg:#f4f6f5; --card:#fff; --ink:#132a24; --muted:#5c726b; --brand:#0f6b53; --line:#dce5e1; --warn:#b45309; --ok:#0f766e; }
     * { box-sizing:border-box; }
     body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif; background:var(--bg); color:var(--ink); }
     header { position:sticky; top:0; z-index:20; background:var(--brand); color:#fff; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
@@ -22,6 +22,7 @@
     .btn-light { background:#fff; color:var(--brand); }
     .container { max-width:980px; margin:16px auto; padding:0 14px 48px; display:grid; gap:14px; }
     .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; box-shadow:0 2px 10px rgba(19,42,36,.04); }
+    .app-grid { display:grid; gap:14px; }
     .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
     .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-top:10px; }
     .stat { background:#f7faf9; border:1px solid var(--line); border-radius:12px; padding:12px; }
@@ -29,8 +30,8 @@
     label { display:block; font-size:13px; font-weight:700; margin-bottom:5px; }
     input, select, textarea { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:10px; font-family:inherit; font-size:14px; background:#fff; }
     .tabs { display:flex; gap:8px; margin-bottom:12px; }
-    .tab.active { background:var(--brand); color:#fff; }
     .tab { flex:1; background:#e7efec; color:var(--ink); }
+    .tab.active { background:var(--brand); color:#fff; }
     .doc-item { border:1px solid var(--line); border-radius:14px; padding:12px; display:grid; gap:8px; }
     .doc-top { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
     .badge { padding:4px 9px; border-radius:999px; font-size:12px; font-weight:700; background:#e7efec; color:var(--ink); }
@@ -56,7 +57,6 @@
   <main class="container">
     <div id="alertBox" class="alert"></div>
 
-    <!-- شاشة الدخول -->
     <section id="authSection" class="card" style="max-width:460px;margin:24px auto;width:100%;">
       <div class="tabs">
         <button id="tabLogin" class="tab active" type="button">دخول</button>
@@ -77,8 +77,7 @@
       <button id="authSubmitBtn" class="btn-primary" style="width:100%;" type="button">دخول</button>
     </section>
 
-    <!-- التطبيق بعد الدخول -->
-    <section id="appSection" class="hidden" style="display:grid;gap:14px;">
+    <section id="appSection" class="app-grid hidden">
       <div id="reminderCard" class="card" style="border-right:5px solid var(--brand);">
         <strong>تنبيه اليوم والمواعيد القريبة</strong>
         <div id="reminderText" class="muted" style="margin-top:6px;">جاري فحص زيارات اليوم...</div>
@@ -153,6 +152,9 @@
       alertBox.style.display = msg ? 'block' : 'none';
     }
 
+    window.addEventListener('error', (e) => showAlert('خطأ في الصفحة: ' + e.message, 'err'));
+    window.addEventListener('unhandledrejection', (e) => showAlert('خطأ اتصال: ' + (e.reason?.message || e.reason), 'err'));
+
     if (!window.supabase) {
       showAlert('مكتبة Supabase لم تُحمّل من الإنترنت.', 'err');
     }
@@ -201,7 +203,6 @@
         if (res.error) return showAlert('خطأ Supabase: ' + res.error.message, 'err');
         showAlert('تم الدخول بنجاح!', 'ok');
         await bootSession();
-        showAlert('');
       } catch (err) {
         showAlert('خطأ غير متوقع: ' + (err.message || err), 'err');
       }
@@ -224,14 +225,21 @@
 
     async function bootSession() {
       try {
-        const { data: { user } } = await sb.auth.getUser();
+        const { data: { user }, error } = await sb.auth.getUser();
+        if (error) return showAlert('خطأ جلسة: ' + error.message, 'err');
         currentUser = user;
         if (!user) {
           document.getElementById('authSection').classList.remove('hidden');
           document.getElementById('appSection').classList.add('hidden');
           return;
         }
-        const { data: prof } = await sb.from('user_profiles').select('full_name, role').eq('id', user.id).maybeSingle();
+
+        let prof = null;
+        try {
+          const pRes = await sb.from('user_profiles').select('full_name, role').eq('id', user.id).maybeSingle();
+          prof = pRes.data;
+        } catch (_) {}
+
         profileName = (prof && prof.full_name) || user.user_metadata?.full_name || 'مندوب';
         isAdmin = (user.email || '').toLowerCase() === ADMIN_EMAIL || prof?.role === 'admin';
 
@@ -242,8 +250,8 @@
         document.getElementById('appSection').classList.remove('hidden');
         if (isAdmin) document.getElementById('adminScopeWrap').classList.remove('hidden');
 
-        initMap();
-        await Promise.all([loadDoctors(), loadTodayStatuses(), loadPersonalReport()]);
+        try { initMap(); } catch (_) {}
+        await Promise.allSettled([loadDoctors(), loadTodayStatuses(), loadPersonalReport()]);
       } catch (err) {
         showAlert('خطأ في تحميل البيانات: ' + (err.message || err), 'err');
       }
@@ -283,14 +291,15 @@
 
     async function loadDoctors() {
       const { data, error } = await sb.from('doctors').select('*').order('created_at', { ascending: false });
-      if (error) showAlert('خطأ في جلب الأطباء: ' + error.message, 'err');
+      if (error) return showAlert('خطأ الأطباء: ' + error.message, 'err');
       doctors = data || [];
       renderDoctors();
     }
 
     async function loadTodayStatuses() {
       const today = new Date().toISOString().slice(0, 10);
-      const { data } = await sb.from('doctor_availability_logs').select('*').eq('day_key', today).order('created_at', { ascending: false });
+      const { data, error } = await sb.from('doctor_availability_logs').select('*').eq('day_key', today).order('created_at', { ascending: false });
+      if (error) return showAlert('خطأ حالة اليوم: ' + error.message, 'err');
       todayStatuses = {};
       (data || []).forEach((row) => { if (!todayStatuses[row.doctor_id]) todayStatuses[row.doctor_id] = row; });
       renderDoctors();
@@ -300,7 +309,8 @@
       const scope = document.getElementById('adminScopeWrap').classList.contains('hidden') ? 'mine' : document.getElementById('adminRepFilter').value;
       let q = sb.from('doctor_visits').select('*, doctors(name, area)').order('visited_at', { ascending: false });
       if (!(isAdmin && scope === 'all')) q = q.eq('rep_id', currentUser.id);
-      const { data } = await q;
+      const { data, error } = await q;
+      if (error) return showAlert('خطأ التقرير: ' + error.message, 'err');
       visits = data || [];
 
       const today = new Date().toISOString().slice(0, 10);
@@ -374,11 +384,4 @@
               </div>
             </div>
             <div class="muted">حالة اليوم: <strong>${st ? st.status_text : 'لم تُحدّث اليوم بعد'}</strong></div>
-            <div class="grid-2">
-              <input id="st_${d.id}" placeholder="تحديث حالة اليوم (موجود / معتذر / هيجي الساعة 4)" />
-              <button class="btn-secondary" type="button" onclick="saveDayStatus('${d.id}')">حفظ حالة اليوم</button>
-            </div>
-            <div class="grid-2">
-              <input id="note_${d.id}" placeholder="ملخص الزيارة (قال إيه؟)" />
-              <input id="next_${d.id}" type="date" />
-              <input id="eng_${d.id}" type="number" min="0" max="100" value="${d
+            <div c
