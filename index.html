@@ -3,148 +3,69 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0f6b53" />
-  <link rel="manifest" href="/medtrack/manifest.json" />
   <title>MedTrack</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    :root { --bg:#f4f6f5; --card:#fff; --ink:#132a24; --muted:#5c726b; --brand:#0f6b53; --brand-2:#178a6c; --line:#dce5e1; --warn:#b45309; --ok:#0f766e; }
+    :root { --bg:#f4f6f5; --card:#fff; --ink:#132a24; --muted:#5c726b; --brand:#0f6b53; --line:#dce5e1; }
     * { box-sizing:border-box; }
-    body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif; background:var(--bg); color:var(--ink); }
-    header { position:sticky; top:0; z-index:20; background:var(--brand); color:#fff; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
-    .brand { font-weight:800; font-size:18px; }
-    .user-bar { display:flex; align-items:center; gap:8px; }
-    .pill { background:rgba(255,255,255,.16); padding:6px 12px; border-radius:999px; font-size:13px; font-weight:700; }
-    button { border:0; border-radius:10px; padding:10px 14px; font-weight:700; cursor:pointer; font-family:inherit; }
-    .btn-primary { background:var(--brand); color:#fff; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--ink); }
+    header { background:var(--brand); color:#fff; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; }
+    .container { max-width:960px; margin:16px auto; padding:0 14px 40px; display:grid; gap:14px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; }
+    input, select { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:10px; font-size:14px; margin-bottom:10px; }
+    button { border:0; border-radius:10px; padding:11px 16px; font-weight:700; cursor:pointer; font-size:15px; }
+    .btn-primary { background:var(--brand); color:#fff; width:100%; }
     .btn-secondary { background:#e7efec; color:var(--ink); }
-    .btn-light { background:#fff; color:var(--brand); }
-    .container { max-width:980px; margin:16px auto; padding:0 14px 48px; display:grid; gap:14px; }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; box-shadow:0 2px 10px rgba(19,42,36,.04); }
-    .install-banner { display:none; align-items:center; justify-content:space-between; gap:12px; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:14px; padding:12px 14px; }
-    .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
-    .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-top:10px; }
-    .stat { background:#f7faf9; border:1px solid var(--line); border-radius:12px; padding:12px; }
-    .stat strong { display:block; font-size:22px; color:var(--brand); }
-    label { display:block; font-size:13px; font-weight:700; margin-bottom:5px; }
-    input, select, textarea { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:10px; font-family:inherit; font-size:14px; background:#fff; }
+    .btn-light { background:#fff; color:var(--brand); padding:7px 12px; font-size:13px; }
     .tabs { display:flex; gap:8px; margin-bottom:12px; }
+    .tab { flex:1; background:#e7efec; color:var(--ink); }
     .tab.active { background:var(--brand); color:#fff; }
-    .tab { background:#e7efec; color:var(--ink); }
-    .doc-item { border:1px solid var(--line); border-radius:14px; padding:12px; display:grid; gap:8px; }
-    .doc-top { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
-    .badge { padding:4px 9px; border-radius:999px; font-size:12px; font-weight:700; background:#e7efec; color:var(--ink); }
-    .badge.hot { background:#fef3c7; color:var(--warn); }
-    .badge.ok { background:#ccfbf1; color:var(--ok); }
-    #map { height:280px; border-radius:12px; border:1px solid var(--line); }
-    .alert { padding:10px 12px; border-radius:10px; background:#fef3c7; color:#78350f; font-size:13px; display:none; }
-    .muted { color:var(--muted); font-size:13px; }
+    .alert { padding:10px 12px; border-radius:10px; background:#fef3c7; color:#78350f; font-size:14px; margin-bottom:10px; display:none; }
+    .alert.ok { background:#d1fae5; color:#065f46; }
+    .alert.err { background:#fee2e2; color:#991b1b; }
     .hidden { display:none !important; }
+    .doc-item { border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:8px; }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand">MedTrack</div>
-    <div class="user-bar">
-      <span id="headerName" class="pill hidden"></span>
-      <button id="logoutBtn" class="btn-light hidden" onclick="signOut()">خروج</button>
+    <strong style="font-size:18px;">MedTrack</strong>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span id="headerName" style="font-size:13px;" class="hidden"></span>
+      <button id="logoutBtn" class="btn-light hidden" type="button">خروج</button>
     </div>
   </header>
 
   <main class="container">
-    <div id="installBanner" class="install-banner">
-      <div>
-        <strong>ثبّت MedTrack على موبايلك</strong>
-        <div id="installHint" class="muted">ابدأ الشغل مباشرة من الشاشة الرئيسية كـ تطبيق مستقل.</div>
-      </div>
-      <button id="installBtn" class="btn-primary" onclick="triggerInstall()">تثبيت التطبيق</button>
-    </div>
-
     <div id="alertBox" class="alert"></div>
 
-    <!-- شاشة الدخول الموحدة -->
-    <section id="authSection" class="card" style="max-width:460px;margin:24px auto;width:100%;">
+    <section id="authSection" class="card" style="max-width:440px;margin:20px auto;width:100%;">
       <div class="tabs">
-        <button id="tabLogin" class="tab active" onclick="switchAuthTab('login')">دخول</button>
-        <button id="tabSignup" class="tab" onclick="switchAuthTab('signup')">حساب جديد</button>
+        <button id="tabLogin" class="tab active" type="button">دخول</button>
+        <button id="tabSignup" class="tab" type="button">حساب جديد</button>
       </div>
-      <div id="nameFieldWrap" class="hidden" style="margin-bottom:10px;">
+      <div id="nameWrap" class="hidden">
         <label>الاسم الكامل</label>
-        <input id="authName" type="text" placeholder="اكتب اسمك الثلاثي" />
+        <input id="authName" type="text" placeholder="اكتب اسمك" />
       </div>
-      <div style="margin-bottom:10px;">
-        <label>البريد الإلكتروني</label>
-        <input id="authEmail" type="email" autocomplete="email" />
-      </div>
-      <div style="margin-bottom:12px;">
-        <label>كلمة المرور</label>
-        <input id="authPassword" type="password" autocomplete="current-password" />
-      </div>
-      <button id="authSubmitBtn" class="btn-primary" style="width:100%;" onclick="submitAuth()">دخول</button>
+      <label>البريد الإلكتروني</label>
+      <input id="authEmail" type="email" autocomplete="email" />
+      <label>كلمة المرور</label>
+      <input id="authPassword" type="password" autocomplete="current-password" />
+      <button id="authSubmitBtn" class="btn-primary" type="button">دخول</button>
     </section>
 
-    <!-- التطبيق بعد الدخول -->
-    <section id="appSection" class="hidden" style="display:grid;gap:14px;">
-      <div id="reminderCard" class="card" style="border-right:5px solid var(--brand);">
-        <strong>تنبيه اليوم والمواعيد القريبة</strong>
-        <div id="reminderText" class="muted" style="margin-top:6px;">جاري فحص زيارات اليوم...</div>
-      </div>
-
+    <section id="appSection" class="hidden">
       <div class="card">
-        <div class="doc-top">
-          <strong>تقريري الشخصي اليومي</strong>
-          <div id="adminScopeWrap" class="hidden">
-            <select id="adminRepFilter" onchange="loadPersonalReport()">
-              <option value="mine">تقريري أنا فقط</option>
-              <option value="all">كل المندوبين (أدمن)</option>
-            </select>
-          </div>
-        </div>
-        <div class="stats">
-          <div class="stat"><span class="muted">زرتهم اليوم</span><strong id="statVisitedToday">0</strong></div>
-          <div class="stat"><span class="muted">مواعيد اليوم</span><strong id="statDueToday">0</strong></div>
-          <div class="stat"><span class="muted">المتبقي اليوم</span><strong id="statRemainingToday">0</strong></div>
-          <div class="stat"><span class="muted">متوسط التفاعل</span><strong id="statAvgEng">0%</strong></div>
-        </div>
-        <div id="reportList" style="margin-top:12px;display:grid;gap:8px;"></div>
+        <strong>قائمة الأطباء</strong>
+        <div id="doctorsList" style="margin-top:8px;"></div>
       </div>
-
-      <div class="card">
-        <div class="doc-top">
-          <strong>مخطط الجولة الذكي</strong>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn-secondary" onclick="setSortMode('geo')">الأقرب جغرافياً</button>
-            <button class="btn-secondary" onclick="setSortMode('engagement')">الأعلى تفاعلاً</button>
-            <button class="btn-primary" onclick="useMyLocation()">موقعي الآن</button>
-          </div>
-        </div>
-        <div class="grid-2" style="margin-top:10px;">
-          <div><label>بحث بالمنطقة أو التخصص</label><input id="filterArea" oninput="renderDoctors()" /></div>
-          <div><label>من الساعة</label><input id="filterFrom" type="time" onchange="renderDoctors()" /></div>
-          <div><label>إلى الساعة</label><input id="filterTo" type="time" onchange="renderDoctors()" /></div>
-        </div>
-        <div id="map" style="margin-top:12px;"></div>
-        <div id="doctorsList" style="margin-top:12px;display:grid;gap:10px;"></div>
-      </div>
-
       <div class="card">
         <strong>إضافة طبيب جديد</strong>
-        <div class="grid-2" style="margin-top:10px;">
-          <div><label>اسم الطبيب</label><input id="docName" placeholder="اكتب اسم الطبيب" /></div>
-          <div><label>التخصص</label><input id="docSpecialty" placeholder="اكتب التخصص" /></div>
-          <div><label>المنطقة / العنوان</label><input id="docArea" placeholder="اكتب المنطقة أو العنوان" /></div>
-          <div><label>رقم الهاتف</label><input id="docPhone" placeholder="رقم العيادة" /></div>
-          <div><label>يبدأ العمل</label><input id="docStart" type="time" /></div>
-          <div><label>ينتهي العمل</label><input id="docEnd" type="time" /></div>
-          <div><label>Lat</label><input id="docLat" type="number" step="any" /></div>
-          <div><label>Lng</label><input id="docLng" type="number" step="any" /></div>
-        </div>
-        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn-secondary" onclick="pickClinicGPS()">التقاط إحداثيات العيادة</button>
-          <button class="btn-primary" onclick="addDoctor()">حفظ الطبيب</button>
-        </div>
+        <input id="docName" placeholder="اسم الطبيب" style="margin-top:10px;" />
+        <input id="docSpec" placeholder="التخصص" />
+        <input id="docArea" placeholder="المنطقة / العنوان" />
+        <button id="addDocBtn" class="btn-primary" type="button">حفظ الطبيب</button>
       </div>
     </section>
   </main>
@@ -154,236 +75,120 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_CrJ0SpJty_aeQMrnsWqA_w_3YwSG6va';
     const ADMIN_EMAIL = 'mohmedbelal12345@gmail.com';
 
-    let sb = null;
-    try {
-      if (window.supabase && typeof window.supabase.createClient === 'function') {
-        sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-      }
-    } catch (e) {
-      console.error('Supabase init error:', e);
+    const alertBox = document.getElementById('alertBox');
+    function showAlert(msg, type = '') {
+      alertBox.textContent = msg;
+      alertBox.className = 'alert ' + type;
+      alertBox.style.display = msg ? 'block' : 'none';
     }
+
+    if (!window.supabase) {
+      showAlert('مكتبة Supabase لم تُحمّل من الإنترنت. تأكد من الاتصال وأعد المحاولة.', 'err');
+    }
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     let authMode = 'login';
     let currentUser = null;
-    let isAdmin = false;
-    let profileName = '';
-    let doctors = [];
-    let todayStatuses = {};
-    let visits = [];
-    let sortMode = 'geo';
-    let userCoords = null;
-    let map, markersLayer;
-    let deferredPrompt = null;
 
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => navigator.serviceWorker.register('/medtrack/sw.js').catch(() => {}));
-    }
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-      document.getElementById('installBanner').style.display = 'flex';
+    document.getElementById('tabLogin').addEventListener('click', () => {
+      authMode = 'login';
+      document.getElementById('tabLogin').classList.add('active');
+      document.getElementById('tabSignup').classList.remove('active');
+      document.getElementById('nameWrap').classList.add('hidden');
+      document.getElementById('authSubmitBtn').textContent = 'دخول';
+      showAlert('');
     });
-    async function triggerInstall() {
-      if (deferredPrompt) {
-        deferredPrompt.prompt();
-        await deferredPrompt.userChoice;
-        deferredPrompt = null;
-        document.getElementById('installBanner').style.display = 'none';
-      } else {
-        document.getElementById('installHint').textContent = 'من قائمة المتصفح (⋮) اختر Install app أو Add to Home screen.';
-      }
-    }
 
-    function showAlert(msg) {
-      const el = document.getElementById('alertBox');
-      el.textContent = msg;
-      el.style.display = msg ? 'block' : 'none';
-    }
-    function switchAuthTab(mode) {
-      authMode = mode;
-      document.getElementById('tabLogin').classList.toggle('active', mode === 'login');
-      document.getElementById('tabSignup').classList.toggle('active', mode === 'signup');
-      document.getElementById('nameFieldWrap').classList.toggle('hidden', mode !== 'signup');
-      document.getElementById('authSubmitBtn').textContent = mode === 'login' ? 'دخول' : 'إنشاء حساب';
-    }
-    async function submitAuth() {
-      showAlert('جاري تسجيل الدخول...');
+    document.getElementById('tabSignup').addEventListener('click', () => {
+      authMode = 'signup';
+      document.getElementById('tabSignup').classList.add('active');
+      document.getElementById('tabLogin').classList.remove('active');
+      document.getElementById('nameWrap').classList.remove('hidden');
+      document.getElementById('authSubmitBtn').textContent = 'إنشاء حساب';
+      showAlert('');
+    });
+
+    document.getElementById('authSubmitBtn').addEventListener('click', async () => {
+      const email = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPassword').value;
+      const fullName = document.getElementById('authName').value.trim();
+
+      if (!email || !password) {
+        return showAlert('اكتب البريد الإلكتروني وكلمة المرور.', 'err');
+      }
+
+      showAlert('جاري الاتصال بـ Supabase...');
       try {
-        if (!sb) {
-          return showAlert('خطأ: مكتبة Supabase لم تُحمّل من الإنترنت. تأكد من الاتصال ثم أعد تحميل الصفحة.');
-        }
-        const email = document.getElementById('authEmail').value.trim();
-        const password = document.getElementById('authPassword').value;
-        const fullName = document.getElementById('authName').value.trim();
-        if (!email || !password) return showAlert('أدخل البريد الإلكتروني وكلمة المرور.');
         const res = authMode === 'login'
           ? await sb.auth.signInWithPassword({ email, password })
           : await sb.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
-        if (res.error) return showAlert('خطأ Supabase: ' + res.error.message);
-        showAlert('تم الدخول! جاري تحميل البيانات...');
+
+        if (res.error) {
+          return showAlert('خطأ: ' + res.error.message, 'err');
+        }
+        showAlert('تم تسجيل الدخول بنجاح!', 'ok');
         await bootSession();
-        showAlert('');
-      } catch (err) {
-        showAlert('خطأ برمجي: ' + (err.message || err));
+      } catch (e) {
+        showAlert('خطأ غير متوقع: ' + (e.message || e), 'err');
       }
-    }
-    async function signOut() {
-      if (sb) await sb.auth.signOut();
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await sb.auth.signOut();
       location.reload();
-    }
+    });
+
+    document.getElementById('addDocBtn').addEventListener('click', async () => {
+      const name = document.getElementById('docName').value.trim();
+      if (!name) return showAlert('اكتب اسم الطبيب.', 'err');
+      const { error } = await sb.from('doctors').insert({
+        name,
+        specialty: document.getElementById('docSpec').value.trim(),
+        area: document.getElementById('docArea').value.trim(),
+        created_by: currentUser.id,
+        updated_by: currentUser.id
+      });
+      if (error) return showAlert('خطأ الحفظ: ' + error.message, 'err');
+      document.getElementById('docName').value = '';
+      document.getElementById('docSpec').value = '';
+      document.getElementById('docArea').value = '';
+      showAlert('تم حفظ الطبيب بنجاح.', 'ok');
+      await loadDoctors();
+    });
 
     async function bootSession() {
-      if (!sb) return showAlert('خطأ: مكتبة Supabase لم تُحمّل.');
-      try {
-        const { data: { user } } = await sb.auth.getUser();
-        currentUser = user;
-        if (!user) {
-          document.getElementById('authSection').classList.remove('hidden');
-          document.getElementById('appSection').classList.add('hidden');
-          return;
-        }
-        const { data: prof } = await sb.from('user_profiles').select('full_name, role').eq('id', user.id).maybeSingle();
-        profileName = (prof && prof.full_name) || user.user_metadata?.full_name || 'مندوب';
-        isAdmin = (user.email || '').toLowerCase() === ADMIN_EMAIL || prof?.role === 'admin';
-
-        document.getElementById('headerName').textContent = profileName;
-        document.getElementById('headerName').classList.remove('hidden');
-        document.getElementById('logoutBtn').classList.remove('hidden');
-        document.getElementById('authSection').classList.add('hidden');
-        document.getElementById('appSection').classList.remove('hidden');
-        if (isAdmin) document.getElementById('adminScopeWrap').classList.remove('hidden');
-
-        initMap();
-        await Promise.all([loadDoctors(), loadTodayStatuses(), loadPersonalReport()]);
-      } catch (err) {
-        showAlert('خطأ في تحميل البيانات: ' + (err.message || err));
+      const { data: { user } } = await sb.auth.getUser();
+      currentUser = user;
+      if (!user) {
+        document.getElementById('authSection').classList.remove('hidden');
+        document.getElementById('appSection').classList.add('hidden');
+        return;
       }
-    }
-
-    function initMap() {
-      if (map || !window.L) return;
-      map = L.map('map').setView([31.2156, 29.9553], 12);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
-      markersLayer = L.layerGroup().addTo(map);
-    }
-    function useMyLocation() {
-      if (!navigator.geolocation) return;
-      navigator.geolocation.getCurrentPosition((pos) => {
-        userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        if (map) map.setView([userCoords.lat, userCoords.lng], 13);
-        renderDoctors();
-      });
-    }
-    function pickClinicGPS() {
-      if (!navigator.geolocation) return;
-      navigator.geolocation.getCurrentPosition((pos) => {
-        document.getElementById('docLat').value = pos.coords.latitude.toFixed(6);
-        document.getElementById('docLng').value = pos.coords.longitude.toFixed(6);
-      });
-    }
-    function distKm(a, b) {
-      if (!a || !b || a.lat == null || a.lng == null || b.lat == null || b.lng == null) return 9999;
-      const R = 6371, dLat = (b.lat - a.lat) * Math.PI / 180, dLng = (b.lng - a.lng) * Math.PI / 180;
-      const x = Math.sin(dLat/2)**2 + Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)**2;
-      return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
+      document.getElementById('authSection').classList.add('hidden');
+      document.getElementById('appSection').classList.remove('hidden');
+      document.getElementById('logoutBtn').classList.remove('hidden');
+      document.getElementById('headerName').classList.remove('hidden');
+      document.getElementById('headerName').textContent = user.user_metadata?.full_name || user.email;
+      await loadDoctors();
     }
 
     async function loadDoctors() {
-      const { data } = await sb.from('doctors').select('*').order('created_at', { ascending: false });
-      doctors = data || [];
-      renderDoctors();
-    }
-    async function loadTodayStatuses() {
-      const today = new Date().toISOString().slice(0, 10);
-      const { data } = await sb.from('doctor_availability_logs').select('*').eq('day_key', today).order('created_at', { ascending: false });
-      todayStatuses = {};
-      (data || []).forEach((row) => { if (!todayStatuses[row.doctor_id]) todayStatuses[row.doctor_id] = row; });
-      renderDoctors();
-    }
-    async function loadPersonalReport() {
-      const scope = document.getElementById('adminScopeWrap')?.classList.contains('hidden') ? 'mine' : document.getElementById('adminRepFilter').value;
-      let q = sb.from('doctor_visits').select('*, doctors(name, area)').order('visited_at', { ascending: false });
-      if (!(isAdmin && scope === 'all')) q = q.eq('rep_id', currentUser.id);
-      const { data } = await q;
-      visits = data || [];
-
-      const today = new Date().toISOString().slice(0, 10);
-      const visitedTodayIds = new Set(visits.filter(v => (v.visited_at || '').slice(0, 10) === today).map(v => v.doctor_id));
-      const dueToday = visits.filter(v => v.next_visit_date === today);
-      const remainingToday = dueToday.filter(v => !visitedTodayIds.has(v.doctor_id));
-      const avgEng = visits.length ? Math.round(visits.reduce((s, v) => s + (v.engagement_score || 0), 0) / visits.length) : 0;
-
-      document.getElementById('statVisitedToday').textContent = visitedTodayIds.size;
-      document.getElementById('statDueToday').textContent = dueToday.length;
-      document.getElementById('statRemainingToday').textContent = remainingToday.length;
-      document.getElementById('statAvgEng').textContent = avgEng + '%';
-
-      document.getElementById('reminderText').textContent = remainingToday.length
-        ? `باقي لك اليوم ${remainingToday.length} زيارة مجدولة: ` + remainingToday.map(v => v.doctors?.name || 'طبيب').join('، ')
-        : 'لا توجد زيارات متبقية متأخرة اليوم.';
-
-      document.getElementById('reportList').innerHTML = visits.slice(0, 8).map(v => `
-        <div class="doc-item">
-          <div class="doc-top">
-            <strong>${v.doctors?.name || 'طبيب'}</strong>
-            <span class="badge ok">تفاعل ${v.engagement_score}%</span>
-          </div>
-          <div class="muted">${v.notes || 'بدون ملاحظات'}</div>
-          <div class="muted">الزيارة القادمة: ${v.next_visit_date || 'غير محددة'} — ${v.next_visit_notes || ''}</div>
-        </div>
-      `).join('') || '<div class="muted">لا توجد زيارات مسجلة بعد.</div>';
-
-      renderDoctors();
-    }
-
-    function latestEngagementForDoctor(docId) {
-      const v = visits.find(x => x.doctor_id === docId);
-      return v ? v.engagement_score : 0;
-    }
-    function setSortMode(mode) { sortMode = mode; renderDoctors(); }
-
-    function renderDoctors() {
-      const areaQ = (document.getElementById('filterArea')?.value || '').trim().toLowerCase();
-      const fromT = document.getElementById('filterFrom')?.value || '';
-      const toT = document.getElementById('filterTo')?.value || '';
-
-      const list = doctors
-        .filter(d => {
-          const hay = `${d.name} ${d.specialty} ${d.area}`.toLowerCase();
-          if (areaQ && !hay.includes(areaQ)) return false;
-          if (fromT && d.work_end && d.work_end < fromT) return false;
-          if (toT && d.work_start && d.work_start > toT) return false;
-          return true;
-        })
-        .map(d => ({ ...d, dist: distKm(userCoords, d), eng: latestEngagementForDoctor(d.id) }))
-        .sort((a, b) => sortMode === 'engagement' ? b.eng - a.eng || a.dist - b.dist : a.dist - b.dist || b.eng - a.eng);
-
-      if (markersLayer && window.L) {
-        markersLayer.clearLayers();
-        list.forEach(d => {
-          if (d.lat != null && d.lng != null) {
-            L.marker([d.lat, d.lng]).bindPopup(`<b>${d.name}</b><br>${d.area || ''}`).addTo(markersLayer);
-          }
-        });
+      const { data, error } = await sb.from('doctors').select('*').order('created_at', { ascending: false });
+      const el = document.getElementById('doctorsList');
+      if (error) {
+        el.innerHTML = '<div style="color:#991b1b;">خطأ في جلب الأطباء: ' + error.message + '</div>';
+        return;
       }
+      if (!data || !data.length) {
+        el.innerHTML = '<div style="color:#5c726b;">لا يوجد أطباء مضافين بعد.</div>';
+        return;
+      }
+      el.innerHTML = data.map(d =>
+        `<div class="doc-item"><strong>${d.name}</strong><div style="font-size:13px;color:#5c726b;">${d.specialty || ''} · ${d.area || ''}</div></div>`
+      ).join('');
+    }
 
-      document.getElementById('doctorsList').innerHTML = list.map(d => {
-        const st = todayStatuses[d.id];
-        return `
-          <div class="doc-item">
-            <div class="doc-top">
-              <div><strong>${d.name}</strong> <span class="muted">(${d.specialty || '—'} · ${d.area || '—'})</span></div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                ${userCoords ? `<span class="badge">${d.dist.toFixed(1)} كم</span>` : ''}
-                <span class="badge ${d.eng >= 70 ? 'hot' : ''}">تفاعل ${d.eng}%</span>
-              </div>
-            </div>
-            <div class="muted">حالة اليوم: <strong>${st ? st.status_text : 'لم تُحدّث اليوم بعد'}</strong></div>
-            <div class="grid-2">
-              <input id="st_${d.id}" placeholder="تحديث حالة اليوم (موجود / معتذر / هيجي الساعة 4)" />
-              <button class="btn-secondary" onclick="saveDayStatus('${d.id}')">حفظ حالة اليوم</button>
-            </div>
-            <div class="grid-2">
-              <input id="note_${d.id}" placeholder="ملخص الزيارة (قال إيه؟)" />
-              <input id="next_${d.id}" type="date" />
-              <input id="eng_${d.id}" type
+    bootSession();
+  </script>
+</body>
+</html>
