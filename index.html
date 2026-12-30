@@ -24,7 +24,7 @@
     .tabs { display:flex; gap:8px; margin-bottom:12px; }
     .tab { flex:1; background:#e7efec; color:var(--ink); }
     .tab.active { background:var(--brand); color:#fff; }
-    .alert { padding:10px 12px; border-radius:10px; background:#fef3c7; color:#78350f; font-size:14px; display:none; }
+    .alert { padding:10px 12px; border-radius:10px; background:#fef3c7; color:#78350f; font-size:13px; display:none; white-space:pre-wrap; word-break:break-word; }
     .alert.ok { background:#d1fae5; color:#065f46; }
     .alert.err { background:#fee2e2; color:#991b1b; }
     .hidden { display:none !important; }
@@ -140,18 +140,18 @@
       alertBox.style.display = msg ? 'block' : 'none';
     }
 
-    window.addEventListener('error', (e) => showAlert('خطأ في الصفحة: ' + (e.message || 'غير معروف'), 'err'));
-    window.addEventListener('unhandledrejection', (e) => showAlert('خطأ غير معالج: ' + (e.reason?.message || e.reason || 'غير معروف'), 'err'));
+    window.addEventListener('error', (e) => showAlert('JS Error: ' + (e.message || 'غير معروف'), 'err'));
+    window.addEventListener('unhandledrejection', (e) => showAlert('Promise Error: ' + (e.reason?.message || e.reason || 'غير معروف'), 'err'));
 
     let sb = null;
     try {
       if (window.supabase && typeof window.supabase.createClient === 'function') {
         sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
       } else {
-        showAlert('مكتبة Supabase لم تُحمّل من الإنترنت. أعد التحميل أو تحقق من الاتصال.', 'err');
+        showAlert('مكتبة Supabase لم تُحمّل.', 'err');
       }
     } catch (e) {
-      showAlert('تعذر تهيئة Supabase: ' + e.message, 'err');
+      showAlert('CreateClient Error: ' + e.message, 'err');
     }
 
     const tabLogin = document.getElementById('tabLogin');
@@ -207,26 +207,60 @@
       nameWrap.classList.remove('hidden'); authSubmitBtn.textContent = 'إنشاء حساب';
     });
 
+    async function directTokenLogin(email, password) {
+      const resp = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+        },
+        body: JSON.stringify({ email, password })
+      });
+      const json = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        return { error: new Error(json.error_description || json.msg || json.message || `HTTP ${resp.status}`) };
+      }
+      if (sb && json.access_token && json.refresh_token) {
+        await sb.auth.setSession({ access_token: json.access_token, refresh_token: json.refresh_token });
+      }
+      return { data: { user: json.user || null }, error: null };
+    }
+
     authSubmitBtn.addEventListener('click', async () => {
-      if (!sb) return showAlert('Supabase غير متاح حالياً. أعد تحميل الصفحة.', 'err');
-      const email = authEmail.value.trim(), password = authPassword.value, fullName = authName.value.trim();
+      const email = authEmail.value.trim();
+      const password = authPassword.value;
+      const fullName = authName.value.trim();
       if (!email || !password) return showAlert('أدخل البريد وكلمة المرور.', 'err');
+
       const prevLabel = authSubmitBtn.textContent;
       authSubmitBtn.disabled = true;
       authSubmitBtn.textContent = 'جاري الدخول...';
-      showAlert('جاري الاتصال بـ Supabase...');
+      showAlert('جاري التحقق من الحساب...');
+
       try {
-        const res = authMode === 'login'
-          ? await sb.auth.signInWithPassword({ email, password })
-          : await sb.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
+        let res;
+        if (authMode === 'signup') {
+          if (!sb) throw new Error('Supabase SDK غير محمّل.');
+          res = await sb.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
+        } else {
+          res = sb
+            ? await sb.auth.signInWithPassword({ email, password })
+            : await directTokenLogin(email, password);
+
+          if (res?.error && /invalid api key|apikey|jwt/i.test(res.error.message || '')) {
+            res = await directTokenLogin(email, password);
+          }
+        }
+
         if (res.error) {
-          showAlert('خطأ الدخول: ' + res.error.message, 'err');
+          showAlert('فشل الدخول: ' + res.error.message, 'err');
           return;
         }
-        showAlert('تم الدخول!', 'ok');
+        showAlert('تم الدخول بنجاح.', 'ok');
         await bootSession();
       } catch (e) {
-        showAlert('استثناء أثناء الدخول: ' + (e.message || e), 'err');
+        showAlert('خطأ أثناء الدخول: ' + (e.message || String(e)), 'err');
       } finally {
         authSubmitBtn.disabled = false;
         authSubmitBtn.textContent = prevLabel;
@@ -254,6 +288,7 @@
         renderDoctors();
       }, () => showAlert('تعذر تحديد الموقع.', 'err'));
     });
+
     pickGps.addEventListener('click', () => {
       if (!navigator.geolocation) return showAlert('GPS غير متاح.', 'err');
       navigator.geolocation.getCurrentPosition(p => {
@@ -331,12 +366,7 @@
 
     async function bootSession() {
       if (!sb) return;
-      const { data, error } = await sb.auth.getUser();
-      if (error) {
-        authSection.classList.remove('hidden');
-        appSection.classList.add('hidden');
-        return;
-      }
+      const { data } = await sb.auth.getUser();
       currentUser = data?.user || null;
       if (!currentUser) { authSection.classList.remove('hidden'); appSection.classList.add('hidden'); return; }
 
@@ -377,23 +407,4 @@
 
       const today = new Date().toISOString().slice(0, 10);
       const visitedIds = new Set(visits.filter(v => (v.visited_at || '').slice(0, 10) === today).map(v => v.doctor_id));
-      const due = visits.filter(v => v.next_visit_date === today);
-      const rem = due.filter(v => !visitedIds.has(v.doctor_id));
-      const avg = visits.length ? Math.round(visits.reduce((s, v) => s + (v.engagement_score || 0), 0) / visits.length) : 0;
-
-      statVisited.textContent = visitedIds.size;
-      statDue.textContent = due.length;
-      statRem.textContent = rem.length;
-      statAvg.textContent = avg + '%';
-      reminderText.textContent = rem.length ? 'باقي لك اليوم: ' + rem.map(v => v.doctors?.name || 'طبيب').join('، ') : 'لا توجد زيارات متبقية متأخرة اليوم.';
-
-      visitsList.innerHTML = visits.slice(0, 6).map(v => `
-        <div class="doc-item">
-          <div class="row">
-            <strong>${v.doctors?.name || 'طبيب'}</strong>
-            <span class="badge">تفاعل ${v.engagement_score}%</span>
-          </div>
-          <div class="muted">${v.notes || 'بدون ملاحظات'}</div>
-          <div class="muted">الموعد القادم: ${v.next_visit_date || 'غير محدد'}</div>
-        </div>
-      `).join(
+      const due = visits.filter(v =
