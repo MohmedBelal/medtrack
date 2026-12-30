@@ -22,7 +22,6 @@
     .btn-light { background:#fff; color:var(--brand); }
     .container { max-width:980px; margin:16px auto; padding:0 14px 48px; display:grid; gap:14px; }
     .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; box-shadow:0 2px 10px rgba(19,42,36,.04); }
-    .app-grid { display:grid; gap:14px; }
     .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
     .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-top:10px; }
     .stat { background:#f7faf9; border:1px solid var(--line); border-radius:12px; padding:12px; }
@@ -77,7 +76,7 @@
       <button id="authSubmitBtn" class="btn-primary" style="width:100%;" type="button">دخول</button>
     </section>
 
-    <section id="appSection" class="app-grid hidden">
+    <section id="appSection" style="display:none;flex-direction:column;gap:14px;">
       <div id="reminderCard" class="card" style="border-right:5px solid var(--brand);">
         <strong>تنبيه اليوم والمواعيد القريبة</strong>
         <div id="reminderText" class="muted" style="margin-top:6px;">جاري فحص زيارات اليوم...</div>
@@ -201,7 +200,7 @@
           ? await sb.auth.signInWithPassword({ email, password })
           : await sb.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
         if (res.error) return showAlert('خطأ Supabase: ' + res.error.message, 'err');
-        showAlert('تم الدخول بنجاح!', 'ok');
+        showAlert('تم الدخول بنجاح! جاري فتح التطبيق...', 'ok');
         await bootSession();
       } catch (err) {
         showAlert('خطأ غير متوقع: ' + (err.message || err), 'err');
@@ -223,14 +222,18 @@
     document.getElementById('pickGpsBtn').addEventListener('click', pickClinicGPS);
     document.getElementById('addDocBtn').addEventListener('click', addDoctor);
 
+    function setAppVisible(visible) {
+      document.getElementById('authSection').style.display = visible ? 'none' : 'block';
+      document.getElementById('appSection').style.display = visible ? 'flex' : 'none';
+    }
+
     async function bootSession() {
       try {
         const { data: { user }, error } = await sb.auth.getUser();
         if (error) return showAlert('خطأ جلسة: ' + error.message, 'err');
         currentUser = user;
         if (!user) {
-          document.getElementById('authSection').classList.remove('hidden');
-          document.getElementById('appSection').classList.add('hidden');
+          setAppVisible(false);
           return;
         }
 
@@ -246,8 +249,7 @@
         document.getElementById('headerName').textContent = profileName;
         document.getElementById('headerName').classList.remove('hidden');
         document.getElementById('logoutBtn').classList.remove('hidden');
-        document.getElementById('authSection').classList.add('hidden');
-        document.getElementById('appSection').classList.remove('hidden');
+        setAppVisible(true);
         if (isAdmin) document.getElementById('adminScopeWrap').classList.remove('hidden');
 
         try { initMap(); } catch (_) {}
@@ -384,4 +386,4 @@
               </div>
             </div>
             <div class="muted">حالة اليوم: <strong>${st ? st.status_text : 'لم تُحدّث اليوم بعد'}</strong></div>
-            <div c
+            <div class="g
