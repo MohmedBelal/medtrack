@@ -32,7 +32,9 @@
     .doc-item { border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:10px; display:grid; gap:8px; }
     .row { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
     .muted { color:var(--muted); font-size:13px; }
-    #map { height:260px; border-radius:12px; border:1px solid var(--line); margin-top:10px; }
+    .badge { padding:3px 9px; border-radius:999px; font-size:12px; font-weight:700; background:#ccfbf1; color:var(--ok); }
+    #mapWrap { margin-top:10px; }
+    #map { height:260px; border-radius:12px; border:1px solid var(--line); }
   </style>
 </head>
 <body>
@@ -79,21 +81,21 @@
           <div class="stat"><span class="muted">متوسط التفاعل</span><strong id="statAvg">0%</strong></div>
         </div>
         <div id="reminderText" class="muted" style="margin-top:10px;"></div>
-      </div>
-
-      <div class="card">
-        <strong>خريطة العيادات</strong>
-        <div id="map"></div>
+        <div id="visitsList" style="margin-top:10px;"></div>
       </div>
 
       <div class="card">
         <div class="row">
           <strong>الأطباء والجولات</strong>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="toggleMapBtn" class="btn-secondary" type="button">إظهار الخريطة</button>
             <button id="sortGeo" class="btn-secondary" type="button">الأقرب</button>
             <button id="sortEng" class="btn-secondary" type="button">الأعلى تفاعلاً</button>
             <button id="myLoc" class="btn-secondary" type="button">موقعي</button>
           </div>
+        </div>
+        <div id="mapWrap" class="hidden">
+          <div id="map"></div>
         </div>
         <input id="filterArea" placeholder="بحث بالاسم أو التخصص أو المنطقة" style="margin-top:10px;" />
         <div id="doctorsList"></div>
@@ -127,7 +129,7 @@
 
     let authMode = 'login', currentUser = null, isAdmin = false, sortMode = 'geo', userCoords = null;
     let doctors = [], todayStatuses = {}, visits = [];
-    let map = null, markersLayer = null;
+    let map = null, markersLayer = null, mapVisible = false;
 
     document.getElementById('tabLogin').onclick = () => {
       authMode = 'login';
@@ -157,6 +159,13 @@
     sortGeo.onclick = () => { sortMode = 'geo'; renderDoctors(); };
     sortEng.onclick = () => { sortMode = 'engagement'; renderDoctors(); };
     filterArea.oninput = renderDoctors;
+
+    toggleMapBtn.onclick = () => {
+      mapVisible = !mapVisible;
+      mapWrap.classList.toggle('hidden', !mapVisible);
+      toggleMapBtn.textContent = mapVisible ? 'إخفاء الخريطة' : 'إظهار الخريطة';
+      if (mapVisible) renderDoctors();
+    };
 
     myLoc.onclick = () => {
       if (!navigator.geolocation) return showAlert('GPS غير متاح.', 'err');
@@ -239,6 +248,18 @@
       statRem.textContent = rem.length;
       statAvg.textContent = avg + '%';
       reminderText.textContent = rem.length ? 'باقي لك اليوم: ' + rem.map(v => v.doctors?.name || 'طبيب').join('، ') : 'لا توجد زيارات متبقية متأخرة اليوم.';
+
+      visitsList.innerHTML = visits.slice(0, 6).map(v => `
+        <div class="doc-item">
+          <div class="row">
+            <strong>${v.doctors?.name || 'طبيب'}</strong>
+            <span class="badge">تفاعل ${v.engagement_score}%</span>
+          </div>
+          <div class="muted">${v.notes || 'بدون ملاحظات'}</div>
+          <div class="muted">الموعد القادم: ${v.next_visit_date || 'غير محدد'}</div>
+        </div>
+      `).join('') || '<div class="muted">لا توجد زيارات مسجلة بعد.</div>';
+
       renderDoctors();
     }
 
@@ -250,6 +271,7 @@
     }
 
     function renderMap(list) {
+      if (!mapVisible) return;
       try {
         if (!window.L) return;
         if (!map) {
@@ -264,7 +286,7 @@
           }
         });
         if (userCoords) map.setView([userCoords.lat, userCoords.lng], 13);
-        setTimeout(() => map.invalidateSize(), 150);
+        setTimeout(() => map && map.invalidateSize(), 150);
       } catch (_) {}
     }
 
