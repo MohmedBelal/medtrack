@@ -132,9 +132,6 @@
     const SUPABASE_URL = 'https://hcwosdwznzchcnrhehtm.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_CrJ0SpJty_aeQMrnsWqA_w_3YwSG6va';
     const ADMIN_EMAIL = 'mohmedbelal12345@gmail.com';
-    const sb = (window.supabase && typeof window.supabase.createClient === 'function')
-      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-      : null;
 
     const alertBox = document.getElementById('alertBox');
     function showAlert(msg, type = '') {
@@ -142,7 +139,20 @@
       alertBox.className = 'alert ' + type;
       alertBox.style.display = msg ? 'block' : 'none';
     }
-    if (!sb) showAlert('مكتبة Supabase لم تُحمّل من الإنترنت.', 'err');
+
+    window.addEventListener('error', (e) => showAlert('خطأ في الصفحة: ' + (e.message || 'غير معروف'), 'err'));
+    window.addEventListener('unhandledrejection', (e) => showAlert('خطأ غير معالج: ' + (e.reason?.message || e.reason || 'غير معروف'), 'err'));
+
+    let sb = null;
+    try {
+      if (window.supabase && typeof window.supabase.createClient === 'function') {
+        sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      } else {
+        showAlert('مكتبة Supabase لم تُحمّل من الإنترنت. أعد التحميل أو تحقق من الاتصال.', 'err');
+      }
+    } catch (e) {
+      showAlert('تعذر تهيئة Supabase: ' + e.message, 'err');
+    }
 
     const tabLogin = document.getElementById('tabLogin');
     const tabSignup = document.getElementById('tabSignup');
@@ -186,59 +196,72 @@
     let doctors = [], todayStatuses = {}, visits = [];
     let map = null, markersLayer = null, mapVisible = false, editingDoctorId = null, pendingDeleteId = null;
 
-    tabLogin.onclick = () => {
+    tabLogin.addEventListener('click', () => {
       authMode = 'login';
       tabLogin.classList.add('active'); tabSignup.classList.remove('active');
       nameWrap.classList.add('hidden'); authSubmitBtn.textContent = 'دخول';
-    };
-    tabSignup.onclick = () => {
+    });
+    tabSignup.addEventListener('click', () => {
       authMode = 'signup';
       tabSignup.classList.add('active'); tabLogin.classList.remove('active');
       nameWrap.classList.remove('hidden'); authSubmitBtn.textContent = 'إنشاء حساب';
-    };
+    });
 
-    authSubmitBtn.onclick = async () => {
-      if (!sb) return showAlert('Supabase غير متاح حالياً.', 'err');
+    authSubmitBtn.addEventListener('click', async () => {
+      if (!sb) return showAlert('Supabase غير متاح حالياً. أعد تحميل الصفحة.', 'err');
       const email = authEmail.value.trim(), password = authPassword.value, fullName = authName.value.trim();
       if (!email || !password) return showAlert('أدخل البريد وكلمة المرور.', 'err');
-      showAlert('جاري الدخول...');
-      const res = authMode === 'login'
-        ? await sb.auth.signInWithPassword({ email, password })
-        : await sb.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
-      if (res.error) return showAlert('خطأ: ' + res.error.message, 'err');
-      showAlert('تم الدخول!', 'ok');
-      await bootSession();
-    };
+      const prevLabel = authSubmitBtn.textContent;
+      authSubmitBtn.disabled = true;
+      authSubmitBtn.textContent = 'جاري الدخول...';
+      showAlert('جاري الاتصال بـ Supabase...');
+      try {
+        const res = authMode === 'login'
+          ? await sb.auth.signInWithPassword({ email, password })
+          : await sb.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
+        if (res.error) {
+          showAlert('خطأ الدخول: ' + res.error.message, 'err');
+          return;
+        }
+        showAlert('تم الدخول!', 'ok');
+        await bootSession();
+      } catch (e) {
+        showAlert('استثناء أثناء الدخول: ' + (e.message || e), 'err');
+      } finally {
+        authSubmitBtn.disabled = false;
+        authSubmitBtn.textContent = prevLabel;
+      }
+    });
 
-    logoutBtn.onclick = async () => { if (sb) await sb.auth.signOut(); location.reload(); };
-    adminRepFilter.onchange = loadReport;
-    sortGeo.onclick = () => { sortMode = 'geo'; renderDoctors(); };
-    sortEng.onclick = () => { sortMode = 'engagement'; renderDoctors(); };
-    filterArea.oninput = renderDoctors;
-    filterTime.onchange = renderDoctors;
+    logoutBtn.addEventListener('click', async () => { if (sb) await sb.auth.signOut(); location.reload(); });
+    adminRepFilter.addEventListener('change', loadReport);
+    sortGeo.addEventListener('click', () => { sortMode = 'geo'; renderDoctors(); });
+    sortEng.addEventListener('click', () => { sortMode = 'engagement'; renderDoctors(); });
+    filterArea.addEventListener('input', renderDoctors);
+    filterTime.addEventListener('change', renderDoctors);
 
-    toggleMapBtn.onclick = () => {
+    toggleMapBtn.addEventListener('click', () => {
       mapVisible = !mapVisible;
       mapWrap.classList.toggle('hidden', !mapVisible);
       toggleMapBtn.textContent = mapVisible ? 'إخفاء الخريطة' : 'إظهار الخريطة';
       if (mapVisible) renderDoctors();
-    };
+    });
 
-    myLoc.onclick = () => {
+    myLoc.addEventListener('click', () => {
       if (!navigator.geolocation) return showAlert('GPS غير متاح.', 'err');
       navigator.geolocation.getCurrentPosition(p => {
         userCoords = { lat: p.coords.latitude, lng: p.coords.longitude };
         renderDoctors();
       }, () => showAlert('تعذر تحديد الموقع.', 'err'));
-    };
-    pickGps.onclick = () => {
+    });
+    pickGps.addEventListener('click', () => {
       if (!navigator.geolocation) return showAlert('GPS غير متاح.', 'err');
       navigator.geolocation.getCurrentPosition(p => {
         docLat.value = p.coords.latitude.toFixed(6);
         docLng.value = p.coords.longitude.toFixed(6);
         showAlert('تم التقاط الإحداثيات.', 'ok');
       });
-    };
+    });
 
     function resetDoctorForm() {
       editingDoctorId = null;
@@ -247,7 +270,7 @@
       cancelEditBtn.classList.add('hidden');
       [docName, docSpec, docArea, docStart, docEnd, docLat, docLng].forEach(el => { el.value = ''; });
     }
-    cancelEditBtn.onclick = resetDoctorForm;
+    cancelEditBtn.addEventListener('click', resetDoctorForm);
 
     window.startEditDoctor = (id) => {
       const d = doctors.find(x => x.id === id);
@@ -281,7 +304,7 @@
       await loadDoctors();
     };
 
-    addDocBtn.onclick = async () => {
+    addDocBtn.addEventListener('click', async () => {
       if (!currentUser) return showAlert('سجّل دخول أولاً.', 'err');
       const name = docName.value.trim();
       if (!name) return showAlert('اكتب اسم الطبيب.', 'err');
@@ -304,17 +327,22 @@
       resetDoctorForm();
       showAlert('تم حفظ بيانات الطبيب.', 'ok');
       await loadDoctors();
-    };
+    });
 
     async function bootSession() {
       if (!sb) return;
-      const { data: { user } } = await sb.auth.getUser();
-      currentUser = user;
-      if (!user) { authSection.classList.remove('hidden'); appSection.classList.add('hidden'); return; }
+      const { data, error } = await sb.auth.getUser();
+      if (error) {
+        authSection.classList.remove('hidden');
+        appSection.classList.add('hidden');
+        return;
+      }
+      currentUser = data?.user || null;
+      if (!currentUser) { authSection.classList.remove('hidden'); appSection.classList.add('hidden'); return; }
 
-      const { data: prof } = await sb.from('user_profiles').select('full_name, role').eq('id', user.id).maybeSingle();
-      isAdmin = (user.email || '').toLowerCase() === ADMIN_EMAIL || prof?.role === 'admin';
-      headerName.textContent = prof?.full_name || user.user_metadata?.full_name || 'مندوب';
+      const { data: prof } = await sb.from('user_profiles').select('full_name, role').eq('id', currentUser.id).maybeSingle();
+      isAdmin = (currentUser.email || '').toLowerCase() === ADMIN_EMAIL || prof?.role === 'admin';
+      headerName.textContent = prof?.full_name || currentUser.user_metadata?.full_name || 'مندوب';
       headerName.classList.remove('hidden');
       logoutBtn.classList.remove('hidden');
       if (isAdmin) adminRepFilter.classList.remove('hidden');
@@ -325,13 +353,15 @@
     }
 
     async function loadDoctors() {
-      const { data } = await sb.from('doctors').select('*').order('created_at', { ascending: false });
+      const { data, error } = await sb.from('doctors').select('*').order('created_at', { ascending: false });
+      if (error) showAlert('خطأ تحميل الأطباء: ' + error.message, 'err');
       doctors = data || [];
       renderDoctors();
     }
     async function loadStatuses() {
       const today = new Date().toISOString().slice(0, 10);
-      const { data } = await sb.from('doctor_availability_logs').select('*').eq('day_key', today).order('created_at', { ascending: false });
+      const { data, error } = await sb.from('doctor_availability_logs').select('*').eq('day_key', today).order('created_at', { ascending: false });
+      if (error) showAlert('خطأ تحميل الحالات: ' + error.message, 'err');
       todayStatuses = {};
       (data || []).forEach(r => { if (!todayStatuses[r.doctor_id]) todayStatuses[r.doctor_id] = r; });
       renderDoctors();
@@ -341,7 +371,8 @@
       const all = isAdmin && adminRepFilter.value === 'all';
       let q = sb.from('doctor_visits').select('*, doctors(name)').order('visited_at', { ascending: false });
       if (!all) q = q.eq('rep_id', currentUser.id);
-      const { data } = await q;
+      const { data, error } = await q;
+      if (error) showAlert('خطأ تحميل التقارير: ' + error.message, 'err');
       visits = data || [];
 
       const today = new Date().toISOString().slice(0, 10);
@@ -365,41 +396,4 @@
           <div class="muted">${v.notes || 'بدون ملاحظات'}</div>
           <div class="muted">الموعد القادم: ${v.next_visit_date || 'غير محدد'}</div>
         </div>
-      `).join('') || '<div class="muted">لا توجد زيارات مسجلة بعد.</div>';
-
-      renderDoctors();
-    }
-
-    function distKm(a, b) {
-      if (!a || !b || a.lat == null || a.lng == null || b.lat == null || b.lng == null) return 9999;
-      const R = 6371, dLat = (b.lat - a.lat) * Math.PI / 180, dLng = (b.lng - a.lng) * Math.PI / 180;
-      const x = Math.sin(dLat/2)**2 + Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)**2;
-      return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
-    }
-
-    function renderMap(list) {
-      if (!mapVisible) return;
-      try {
-        if (!window.L) return;
-        if (!map) {
-          map = L.map('map').setView([31.2156, 29.9553], 12);
-          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
-          markersLayer = L.layerGroup().addTo(map);
-        }
-        markersLayer.clearLayers();
-        list.forEach(d => {
-          if (d.lat != null && d.lng != null) {
-            L.marker([d.lat, d.lng]).bindPopup(`<b>${d.name}</b><br>${d.area || ''}`).addTo(markersLayer);
-          }
-        });
-        if (userCoords) map.setView([userCoords.lat, userCoords.lng], 13);
-        setTimeout(() => map && map.invalidateSize(), 150);
-      } catch (_) {}
-    }
-
-    function renderDoctors() {
-      const q = filterArea.value.trim().toLowerCase();
-      const t = filterTime.value;
-      const list = doctors
-        .filter(d => {
-          if (q && !`${d.name} ${d.specialty} $
+      `).join(
