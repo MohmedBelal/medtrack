@@ -115,7 +115,6 @@
           <input id="docName" placeholder="اسم الطبيب" style="margin:0;" />
           <input id="docSpec" placeholder="التخصص" style="margin:0;" />
           <input id="docArea" placeholder="المنطقة / العنوان" style="margin:0;" />
-          <input id="docPhone" placeholder="رقم الهاتف (اختياري)" style="margin:0;" />
           <input id="docStart" type="time" style="margin:0;" />
           <input id="docEnd" type="time" style="margin:0;" />
           <input id="docLat" type="number" step="any" placeholder="Lat (اختياري)" style="margin:0;" />
@@ -144,7 +143,7 @@
 
     let authMode = 'login', currentUser = null, isAdmin = false, sortMode = 'geo', userCoords = null;
     let doctors = [], todayStatuses = {}, visits = [];
-    let map = null, markersLayer = null, mapVisible = false, editingDoctorId = null;
+    let map = null, markersLayer = null, mapVisible = false, editingDoctorId = null, pendingDeleteId = null;
 
     document.getElementById('tabLogin').onclick = () => {
       authMode = 'login';
@@ -204,7 +203,7 @@
       docFormTitle.textContent = 'إضافة طبيب جديد';
       addDocBtn.textContent = 'حفظ الطبيب';
       cancelEditBtn.classList.add('hidden');
-      ['docName','docSpec','docArea','docPhone','docStart','docEnd','docLat','docLng'].forEach(id => document.getElementById(id).value = '');
+      ['docName','docSpec','docArea','docStart','docEnd','docLat','docLng'].forEach(id => document.getElementById(id).value = '');
     }
     cancelEditBtn.onclick = resetDoctorForm;
 
@@ -218,7 +217,6 @@
       docName.value = d.name || '';
       docSpec.value = d.specialty || '';
       docArea.value = d.area || '';
-      docPhone.value = d.phone || '';
       docStart.value = d.work_start || '';
       docEnd.value = d.work_end || '';
       docLat.value = d.lat ?? '';
@@ -227,7 +225,13 @@
     };
 
     window.deleteDoctor = async (id) => {
-      if (!confirm('حذف هذا الطبيب نهائياً؟')) return;
+      if (pendingDeleteId !== id) {
+        pendingDeleteId = id;
+        showAlert('اضغط حذف مرة أخرى خلال ثوانٍ لتأكيد حذف الطبيب.', 'err');
+        setTimeout(() => { if (pendingDeleteId === id) pendingDeleteId = null; }, 5000);
+        return;
+      }
+      pendingDeleteId = null;
       const { error } = await sb.from('doctors').delete().eq('id', id);
       if (error) return showAlert('خطأ الحذف: ' + error.message, 'err');
       if (editingDoctorId === id) resetDoctorForm();
@@ -242,7 +246,6 @@
         name,
         specialty: docSpec.value.trim(),
         area: docArea.value.trim(),
-        phone: docPhone.value.trim() || null,
         work_start: docStart.value || null,
         work_end: docEnd.value || null,
         lat: parseFloat(docLat.value) || null,
@@ -392,8 +395,4 @@
             </div>
           </div>
         `;
-      }).join('') || '<div class="muted">لا يوجد أطباء.</div>';
-    }
-
-    async function insertStatus(id, text) {
-  
+      }).join('') || '<div class="muted">لا 
